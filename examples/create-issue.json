@@ -1,0 +1,27 @@
+{
+  "version": "0.1",
+  "provider": "github",
+  "operation": "issue.create",
+  "target": {
+    "owner": "example",
+    "repo": "project"
+  },
+  "resource": {
+    "type": "issue",
+    "number": 42
+  },
+  "assertions": [
+    {
+      "field": "title",
+      "operator": "equals",
+      "expected": "Fix login bug",
+      "required": true
+    },
+    {
+      "field": "state",
+      "operator": "equals",
+      "expected": "open",
+      "required": true
+    }
+  ]
+}

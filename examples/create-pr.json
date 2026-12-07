@@ -1,0 +1,33 @@
+{
+  "version": "0.1",
+  "provider": "github",
+  "operation": "pr.create",
+  "target": {
+    "owner": "example",
+    "repo": "project"
+  },
+  "resource": {
+    "type": "pull_request",
+    "number": 101
+  },
+  "assertions": [
+    {
+      "field": "state",
+      "operator": "equals",
+      "expected": "open",
+      "required": true
+    },
+    {
+      "field": "base.ref",
+      "operator": "equals",
+      "expected": "main",
+      "required": true
+    },
+    {
+      "field": "checks.status",
+      "operator": "equals",
+      "expected": "completed",
+      "required": true
+    }
+  ]
+}
