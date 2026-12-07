@@ -12,6 +12,121 @@ from typing import Any
 from urllib.parse import urlparse
 
 
+_SAMPLE_VERIFICATIONS: list[dict[str, Any]] = [
+    {
+        "verification_id": "hg_demo_01a9f2",
+        "status": "VERIFIED",
+        "provider": "github",
+        "operation": "issue.create",
+        "resource": {
+            "type": "issue",
+            "number": 42,
+            "url": "https://github.com/lingeshwar7755/build_that/issues/42",
+        },
+        "assertions": [
+            {
+                "field": "title",
+                "operator": "equals",
+                "expected": "Fix login redirect loop",
+                "observed": "Fix login redirect loop",
+                "status": "PASSED",
+                "required": True,
+            },
+            {
+                "field": "state",
+                "operator": "equals",
+                "expected": "open",
+                "observed": "open",
+                "status": "PASSED",
+                "required": True,
+            },
+        ],
+        "evidence": [
+            {
+                "type": "github_api_observation",
+                "source": "GET /repos/lingeshwar7755/build_that/issues/42",
+                "timestamp": "2026-12-08T00:30:00Z",
+            }
+        ],
+        "reason": None,
+    },
+    {
+        "verification_id": "hg_demo_02b4c8",
+        "status": "FAILED",
+        "provider": "github",
+        "operation": "pr.create",
+        "resource": {
+            "type": "pull_request",
+            "number": 108,
+            "url": "https://github.com/lingeshwar7755/build_that/pull/108",
+        },
+        "assertions": [
+            {
+                "field": "base.ref",
+                "operator": "equals",
+                "expected": "main",
+                "observed": "develop",
+                "status": "FAILED",
+                "required": True,
+            },
+            {
+                "field": "state",
+                "operator": "equals",
+                "expected": "open",
+                "observed": "open",
+                "status": "PASSED",
+                "required": True,
+            },
+        ],
+        "evidence": [
+            {
+                "type": "github_api_observation",
+                "source": "GET /repos/lingeshwar7755/build_that/pulls/108",
+                "timestamp": "2026-12-08T00:31:12Z",
+            }
+        ],
+        "reason": "PR #108 targets 'develop' instead of 'main'.",
+    },
+    {
+        "verification_id": "hg_demo_03d7e1",
+        "status": "UNKNOWN",
+        "provider": "github",
+        "operation": "pr.create",
+        "resource": {
+            "type": "pull_request",
+            "number": 109,
+            "url": "https://github.com/lingeshwar7755/build_that/pull/109",
+        },
+        "assertions": [
+            {
+                "field": "base.ref",
+                "operator": "equals",
+                "expected": "main",
+                "observed": "main",
+                "status": "PASSED",
+                "required": True,
+            },
+            {
+                "field": "checks.status",
+                "operator": "equals",
+                "expected": "completed",
+                "observed": "pending",
+                "status": "UNKNOWN",
+                "required": True,
+            },
+        ],
+        "evidence": [
+            {
+                "type": "github_api_observation",
+                "source": "GET /repos/lingeshwar7755/build_that/commits/a1b2c3d/check-runs",
+                "timestamp": "2026-12-08T00:32:05Z",
+            }
+        ],
+        "reason": "CI checks are still in progress.",
+    },
+]
+
+
 _HTML_PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -20,52 +135,100 @@ _HTML_PAGE = """<!doctype html>
   <title>HarnessGuard — Local Verification Viewer</title>
   <style>
     :root {
-      --bg: #0b0f17;
-      --panel: #131a26;
-      --border: #232f45;
-      --text: #e6edf7;
-      --muted: #8b9bb4;
-      --verified: #22c55e;
-      --failed: #ef4444;
-      --unknown: #f59e0b;
-      --accent: #3b82f6;
+      --bg: #070b14;
+      --glass: rgba(255, 255, 255, 0.06);
+      --glass-strong: rgba(255, 255, 255, 0.09);
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --verified: #34d399;
+      --failed: #f87171;
+      --unknown: #fbbf24;
+      --accent: #60a5fa;
     }
     * { box-sizing: border-box; }
     body {
       margin: 0;
+      min-height: 100vh;
       font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg);
+      background:
+        radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.25), transparent 40%),
+        radial-gradient(circle at 85% 20%, rgba(16, 185, 129, 0.18), transparent 42%),
+        radial-gradient(circle at 50% 85%, rgba(139, 92, 246, 0.2), transparent 45%),
+        var(--bg);
       color: var(--text);
       line-height: 1.5;
     }
     header {
-      padding: 18px 24px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      padding: 18px 28px;
+      background: rgba(10, 15, 28, 0.65);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
       border-bottom: 1px solid var(--border);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      background: var(--panel);
+      gap: 16px;
     }
-    header h1 { margin: 0; font-size: 18px; font-weight: 600; }
+    header h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
     header span { color: var(--muted); font-size: 13px; }
-    main { max-width: 1080px; margin: 24px auto; padding: 0 20px; }
-    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+    main { max-width: 1040px; margin: 28px auto; padding: 0 20px 48px; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .actions { display: flex; gap: 10px; }
     button {
-      background: var(--accent);
-      color: #fff;
-      border: 0;
-      border-radius: 6px;
+      background: rgba(96, 165, 250, 0.2);
+      color: #e0f2fe;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+      backdrop-filter: blur(12px);
+      border-radius: 10px;
       padding: 8px 14px;
       font-size: 13px;
+      font-weight: 500;
       cursor: pointer;
+      transition: all 0.18s ease;
     }
-    button:hover { opacity: 0.9; }
+    button:hover {
+      background: rgba(96, 165, 250, 0.34);
+      transform: translateY(-1px);
+    }
     .card {
-      background: var(--panel);
+      background: var(--glass);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px 18px;
-      margin-bottom: 14px;
+      border-radius: 16px;
+      padding: 18px 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.32);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+    .card:hover {
+      background: var(--glass-strong);
+      border-color: rgba(255, 255, 255, 0.24);
+    }
+    .banner {
+      background: rgba(96, 165, 250, 0.12);
+      border: 1px solid rgba(96, 165, 250, 0.35);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 13px;
+      color: #bfdbfe;
+      margin-bottom: 16px;
     }
     .card-header {
       display: flex;
@@ -75,34 +238,48 @@ _HTML_PAGE = """<!doctype html>
       flex-wrap: wrap;
     }
     .badge {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 3px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      padding: 4px 11px;
       border-radius: 999px;
       text-transform: uppercase;
     }
-    .VERIFIED { background: rgba(34,197,94,0.15); color: var(--verified); border: 1px solid rgba(34,197,94,0.4); }
-    .FAILED { background: rgba(239,68,68,0.15); color: var(--failed); border: 1px solid rgba(239,68,68,0.4); }
-    .UNKNOWN { background: rgba(245,158,11,0.15); color: var(--unknown); border: 1px solid rgba(245,158,11,0.4); }
+    .VERIFIED { background: rgba(52, 211, 153, 0.16); color: var(--verified); border: 1px solid rgba(52, 211, 153, 0.45); }
+    .FAILED { background: rgba(248, 113, 113, 0.16); color: var(--failed); border: 1px solid rgba(248, 113, 113, 0.45); }
+    .UNKNOWN { background: rgba(251, 191, 36, 0.16); color: var(--unknown); border: 1px solid rgba(251, 191, 36, 0.45); }
     .meta { color: var(--muted); font-size: 13px; margin-top: 6px; }
-    .assertions { margin-top: 12px; border-top: 1px solid var(--border); padding-top: 10px; }
-    .assertion { font-size: 13px; padding: 4px 0; display: flex; gap: 8px; }
-    .empty { text-align: center; padding: 48px 20px; color: var(--muted); }
-    code { background: #0d131f; padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+    .assertions { margin-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); padding-top: 12px; }
+    .assertion { font-size: 13px; padding: 5px 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    code {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 2px 7px;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+    a { color: #93c5fd; text-decoration: none; }
+    a:hover { text-decoration: underline; }
   </style>
 </head>
 <body>
   <header>
     <div>
       <h1>HarnessGuard</h1>
-      <span>Local Verification &amp; Evidence Viewer</span>
+      <span>Independent AI Agent Verification · Local Viewer</span>
     </div>
     <span id="dir-label"></span>
   </header>
   <main>
+    <div id="sample-banner" class="banner" style="display:none;">
+      Showing <strong>sample verification data</strong> because no local evidence files exist yet. Run <code>harnessguard verify examples/create-issue.json --evidence-dir .harnessguard/evidence</code> to record live results.
+    </div>
     <div class="toolbar">
       <div id="summary" class="meta">Loading verifications...</div>
-      <button onclick="loadData()">Refresh</button>
+      <div class="actions">
+        <button onclick="loadData()">Refresh</button>
+      </div>
     </div>
     <div id="list"></div>
   </main>
@@ -112,12 +289,10 @@ _HTML_PAGE = """<!doctype html>
       const payload = await res.json();
       document.getElementById('dir-label').textContent = payload.evidence_dir;
       const items = payload.verifications || [];
-      document.getElementById('summary').textContent = `${items.length} verification record(s)`;
+      const isSample = Boolean(payload.is_sample);
+      document.getElementById('sample-banner').style.display = isSample ? 'block' : 'none';
+      document.getElementById('summary').textContent = `${items.length} verification record(s)${isSample ? ' (sample preview)' : ''}`;
       const list = document.getElementById('list');
-      if (!items.length) {
-        list.innerHTML = `<div class="card empty">No verification records found yet.<br/>Run <code>harnessguard verify examples/create-issue.json --evidence-dir .harnessguard/evidence</code> to record one.</div>`;
-        return;
-      }
       list.innerHTML = items.map(v => `
         <div class="card">
           <div class="card-header">
@@ -129,7 +304,7 @@ _HTML_PAGE = """<!doctype html>
           </div>
           <div class="meta">
             Provider: <code>${v.provider}</code>
-            ${v.resource && v.resource.url ? `· <a href="${v.resource.url}" target="_blank" style="color:#60a5fa">${v.resource.url}</a>` : ''}
+            ${v.resource && v.resource.url ? `· <a href="${v.resource.url}" target="_blank">${v.resource.url}</a>` : ''}
             ${v.reason ? `<br/>Reason: ${v.reason}` : ''}
           </div>
           ${(v.assertions && v.assertions.length) ? `
@@ -183,9 +358,15 @@ class _UIHandler(BaseHTTPRequestHandler):
             return
 
         if parsed.path == "/api/verifications":
+            records = load_verifications(self.evidence_dir)
+            is_sample = False
+            if not records:
+                records = _SAMPLE_VERIFICATIONS
+                is_sample = True
             payload = {
                 "evidence_dir": str(self.evidence_dir.resolve()),
-                "verifications": load_verifications(self.evidence_dir),
+                "is_sample": is_sample,
+                "verifications": records,
             }
             body = json.dumps(payload).encode("utf-8")
             self.send_response(HTTPStatus.OK)
